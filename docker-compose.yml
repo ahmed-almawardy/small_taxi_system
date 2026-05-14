@@ -1,0 +1,190 @@
+services:
+
+  taxi_client_celery:
+    build:
+      context: ./taxi_client
+      dockerfile: Dockerfile
+    networks:
+      taxi_system_network:
+    volumes:
+      - ./taxi_client:/app
+    depends_on:
+      taxi_client_db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka_cn:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python manage.py check"]
+      interval: 10s
+      timeout: 20s
+      retries: 3
+    # for dev is fine
+    command: |
+      celery -A taxi_client worker -B -l info 
+
+  taxi_client_backend:
+    build:
+      context: ./taxi_client
+      dockerfile: Dockerfile
+#    command: [ "python", "manage.py", "runserver", "0.0.0.0:8001" ]
+    entrypoint:  "./entrypoint.sh"
+    ports:
+      - '8001:8001'
+    networks:
+      taxi_system_network:
+    volumes:
+      - ./taxi_client:/app
+
+    depends_on:
+      taxi_client_db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka_cn:
+        condition: service_started
+      taxi_client_celery:
+        condition: service_healthy
+
+  taxi_driver_backend:
+    build:
+      context: ./taxi_driver
+      dockerfile: Dockerfile
+    ports:
+      - '8000:8000'
+    volumes:
+      - ./taxi_driver:/app
+    depends_on:
+      taxi_driver_db:
+        condition: service_healthy
+    networks:
+      - taxi_system_network
+
+  taxi_driver_db:
+    image: postgis/postgis:17-3.6-alpine
+    env_file:
+      - ./taxi_driver/.db.env
+    ports:
+      - '5433:5432'
+    volumes:
+      - taxi_driver_db_data:/var/lib/postgresql/data
+    networks:
+      - taxi_system_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+
+  taxi_client_db:
+    image: postgis/postgis:17-3.6-alpine
+    env_file:
+      - ./taxi_client/.db.env
+    ports:
+      - '5432:5432'
+    volumes:
+      - taxi_client_db_data:/var/lib/postgresql/data
+    networks:
+      - taxi_system_network
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  nominatim:
+    build:
+      context: ./nominatim
+      dockerfile: Dockerfile
+    container_name: nominatim
+#    restart: unless-stopped
+
+    env_file:
+      - './nominatim/.env'
+    volumes:
+      # Persistent storage for the PostgreSQL database
+      - nominatim-data:/var/lib/postgresql/16/main
+      # Optional: custom settings file (see nominatim.env)
+      # - ./nominatim.env:/nominatim/settings/env.defaults
+    ports:
+      - "8080:8080"         # Nominatim API → http://localhost:8080
+    shm_size: "2gb"         # Required for PostgreSQL performance during import
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/status"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 600s    # Give it 10 min to finish import before checking
+    networks:
+        - taxi_system_network
+
+  kafka_cn:
+    build:
+        context: kafka/
+    ports:
+      - "9092:9092"
+    environment:
+      # KRaft mode
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka_cn:9093
+      CLUSTER_ID: "iZ2g8UTKRU-g2yDJfzPbtw"  # run: docker run --rm confluentinc/cp-kafka:7.7.8 kafka-storage random-uuid
+      # Listeners
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka_cn:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - taxi_system_network
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  redis:
+    image: redis:7.4
+    container_name: redis
+    command: [ "redis-server", "/usr/local/etc/redis/redis.conf" ]
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf
+      - redis-data:/data
+    ports:
+      - "6379:6379"  # remove in production if internal only
+    env_file:
+      - .env
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      retries: 3
+      timeout: 5s
+    networks:
+      - taxi_system_network
+
+
+  kafka_ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka_ui
+    ports:
+      - "8003:8080"
+    depends_on:
+      - kafka_cn
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka_cn:9092
+    networks:
+      - taxi_system_network
+
+
+networks:
+  taxi_system_network:
+    name: taxi_system_network
+
+volumes:
+    taxi_client_db_data:
+    taxi_driver_db_data:
+    redis-data:
+    nominatim-data:
+    kafka_data:

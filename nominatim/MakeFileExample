@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────
+#  Nominatim Egypt — Helper Commands
+# ─────────────────────────────────────────────
+
+# Start and import data (first time — takes 1–3 hours)
+start:
+	docker compose up -d
+	@echo "⏳ Importing Egypt data... check logs with: make logs"
+
+# Stop the service
+stop:
+	docker compose down
+
+# View live logs
+logs:
+	docker compose logs -f nominatim
+
+# Check if API is up
+status:
+	curl -s http://localhost:8080/status | jq
+
+# Test a search query
+test:
+	curl -s "http://localhost:8080/search?q=Cairo&format=json&limit=1" | jq '.[0].display_name'
+
+# Test reverse geocoding
+reverse:
+	curl -s "http://localhost:8080/reverse?lat=30.0444&lon=31.2357&format=json" | jq '.display_name'
+
+# Get polygon + area (test)
+polygon:
+	curl -s "http://localhost:8080/search?q=Cairo&format=json&polygon_geojson=1&limit=1" | jq '.[0].geojson.type'
+
+# Destroy everything including data (⚠️ full reset)
+destroy:
+	docker compose down -v
+	@echo "✅ All data removed. Run 'make start' to reimport."
+
+# Update Egypt data manually (usually runs automatically)
+update:
+	docker compose exec nominatim sudo -u nominatim nominatim replication --once

@@ -1,0 +1,136 @@
+# ──────────────────────────────────────────────
+#  Python
+# ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+.env/
+
+# uv (lock files stay tracked for reproducibility)
+.uv/
+
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ──────────────────────────────────────────────
+#  Secrets / environment files
+# ──────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.db.env
+!*.db.env.example
+*.pem
+*.key
+secrets/
+
+# ──────────────────────────────────────────────
+#  Testing & coverage
+# ──────────────────────────────────────────────
+.pytest_cache/
+.cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+nosetests.xml
+test-results/
+
+# ──────────────────────────────────────────────
+#  Django (taxi_client)
+# ──────────────────────────────────────────────
+*.sqlite3
+*.sqlite3-journal
+local_settings.py
+staticfiles/
+mediafiles/
+media/
+celerybeat-schedule
+celerybeat.pid
+static/
+# ──────────────────────────────────────────────
+#  Logs
+# ──────────────────────────────────────────────
+*.log
+events/consumers.log
+
+# ──────────────────────────────────────────────
+#  Alembic (taxi_driver) — keep versions/ tracked
+# ──────────────────────────────────────────────
+alembic.ini.local
+
+# ──────────────────────────────────────────────
+#  Docker overrides
+# ──────────────────────────────────────────────
+docker-compose.override.yml
+docker-compose.local.yml
+
+# ──────────────────────────────────────────────
+#  OSM / Photon / OpenSearch data (large binary/data files)
+# ──────────────────────────────────────────────
+data/*.pbf
+data/*.jsonl
+data/*.jsonl.zst
+data/*.zst
+data/index/
+data/logs/
+
+# ──────────────────────────────────────────────
+#  Kafka volume data
+# ──────────────────────────────────────────────
+kafka/data/
+
+# ──────────────────────────────────────────────
+#  Jupyter notebooks
+# ──────────────────────────────────────────────
+*.ipynb
+.ipynb_checkpoints/
+
+# ──────────────────────────────────────────────
+#  IDEs / editors
+# ──────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ──────────────────────────────────────────────
+#  Type-checking / linting caches
+# ──────────────────────────────────────────────
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# ──────────────────────────────────────────────
+#  Misc
+# ──────────────────────────────────────────────
+*.bak
+*.tmp
+*.orig
+node_modules/
